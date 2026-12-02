@@ -6,9 +6,10 @@
 
 ## [Unreleased]
 
+## [1.12.0]
+
 ### 🔄 变更
 - 将内置 Mermaid runtime 更新到 [mermaid@12.4.1](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4012.4.1)。
-
 ## [1.11.0]
 
 ### 🔄 变更
