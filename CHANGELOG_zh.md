@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### 🔄 变更
+- 将内置 Mermaid runtime 更新到 [mermaid@13.0.0](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4013.0.0)。
+
+### 🔧 CI/CD
+- 修复 Mermaid 压缩脚本缺少版本号时无法自动创建升级 PR 的问题。
+
 ## [1.12.0]
 
 ### 🔄 变更

@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+### 🔄 Changed
+- Updated the bundled Mermaid runtime to [mermaid@13.0.0](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4013.0.0).
+
+### 🔧 CI/CD
+- Fixed automatic Mermaid upgrades when the minified script omits the version number.
+
 ## [1.12.0] - 2026-12-02
 
 ### 🔄 Changed

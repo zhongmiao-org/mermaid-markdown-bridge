@@ -2,6 +2,9 @@ package com.zhongmiao.mermaid.markdown.bridge.preview
 
 import java.nio.file.Files
 import java.nio.file.Path
+import java.security.MessageDigest
+import java.util.HexFormat
+import java.util.Properties
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -128,19 +131,20 @@ class MermaidBrowserPreviewExtensionTest {
 
     @Test
     fun `documents bundled mermaid runtime version`() {
-        val version = loadBundledMermaidVersion()
+        val version = runtimeMetadata().getProperty("version")
+        assertTrue("Invalid bundled Mermaid version", version.matches(Regex("""\d+\.\d+\.\d+""")))
 
         assertDocumentsMermaidVersion("README.md", version)
         assertDocumentsMermaidVersion("README_zh.md", version)
     }
 
     @Test
-    fun `ignores dependency placeholder when detecting mermaid runtime version`() {
-        val versions = extractBundledMermaidVersions(
-            """version:"0.0.0" version:"11.17.0"""",
-        )
+    fun `bundled mermaid runtime matches recorded checksum`() {
+        val extension = MermaidBrowserPreviewExtension("default")
+        val resource = extension.loadResource("mermaid.min.js") ?: error("Mermaid runtime was not loaded")
+        val digest = MessageDigest.getInstance("SHA-256").digest(resource.content)
 
-        assertEquals(setOf("11.17.0"), versions)
+        assertEquals(runtimeMetadata().getProperty("sha256"), HexFormat.of().formatHex(digest))
     }
 
     @Test
@@ -156,22 +160,10 @@ class MermaidBrowserPreviewExtensionTest {
         return resource.content.toString(Charsets.UTF_8)
     }
 
-    private fun loadBundledMermaidVersion(): String {
-        val extension = MermaidBrowserPreviewExtension("default")
-        val resource = extension.loadResource("mermaid.min.js") ?: error("Mermaid runtime was not loaded")
-        val script = resource.content.toString(Charsets.UTF_8)
-        val versions = extractBundledMermaidVersions(script)
-
-        assertEquals("Expected exactly one bundled Mermaid runtime version", 1, versions.size)
-        return versions.single()
+    private fun runtimeMetadata(): Properties {
+        val stream = checkNotNull(javaClass.getResourceAsStream("/mermaid/mermaid.properties"))
+        return stream.use { Properties().apply { load(it) } }
     }
-
-    private fun extractBundledMermaidVersions(script: String): Set<String> =
-        Regex("""version:"(\d+\.\d+\.\d+)"""")
-            .findAll(script)
-            .map { it.groupValues[1] }
-            .filter { it != "0.0.0" }
-            .toSet()
 
     private fun assertDocumentsMermaidVersion(path: String, version: String) {
         val readme = Files.readString(Path.of(path))
