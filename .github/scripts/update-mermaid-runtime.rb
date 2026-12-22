@@ -1,6 +1,9 @@
 #!/usr/bin/env ruby
 # frozen_string_literal: true
 
+require "digest"
+require "json"
+
 version = ARGV.fetch(0)
 tag = ARGV[1] || "mermaid@#{version}"
 release_url = ARGV[2] || "https://github.com/mermaid-js/mermaid/releases/tag/mermaid%40#{version}"
@@ -20,14 +23,18 @@ CHANGELOG_HEADINGS = {
   ]
 }.freeze
 
-runtime_path = "src/main/resources/mermaid/mermaid.min.js"
-runtime = File.read(runtime_path)
-# Some bundled dependencies publish 0.0.0 as placeholder metadata. It is not
-# the Mermaid release version and must not make runtime detection ambiguous.
-versions = runtime.scan(/version:"(\d+\.\d+\.\d+)"/).flatten.uniq - ["0.0.0"]
-abort("Missing Mermaid version in #{runtime_path}") if versions.empty?
-abort("Ambiguous Mermaid versions in #{runtime_path}: #{versions.join(", ")}") if versions.length != 1
-abort("Expected Mermaid #{version}, found #{versions.first} in #{runtime_path}") unless versions.first == version
+package_dir = ARGV.fetch(3)
+package = JSON.parse(File.read(File.join(package_dir, "package.json")))
+unless version.match?(/\A\d+\.\d+\.\d+\z/) && package["name"] == "mermaid" && package["version"] == version
+  abort("Expected mermaid@#{version} in package.json")
+end
+
+runtime = File.binread(File.join(package_dir, "dist/mermaid.min.js"))
+abort("Empty Mermaid runtime") if runtime.empty?
+
+directory = "src/main/resources/mermaid"
+File.binwrite("#{directory}/mermaid.min.js", runtime)
+File.write("#{directory}/mermaid.properties", "version=#{version}\nsha256=#{Digest::SHA256.hexdigest(runtime)}\n")
 
 def update_readme_badge(path, version, release_url)
   content = File.read(path)

@@ -40,14 +40,16 @@ jobs:
           ruby <<'RUBY'
           require "json"
 
-          runtime_path = "src/main/resources/mermaid/mermaid.min.js"
-          runtime = File.read(runtime_path)
-          # Some bundled dependencies publish 0.0.0 as placeholder metadata.
-          versions = runtime.scan(/version:"(\d+\.\d+\.\d+)"/).flatten.uniq - ["0.0.0"]
-          abort("Missing Mermaid version in #{runtime_path}") if versions.empty?
-          abort("Ambiguous Mermaid versions in #{runtime_path}: #{versions.join(", ")}") if versions.length != 1
+          require "digest"
 
-          current_version = versions.first
+          directory = "src/main/resources/mermaid"
+          metadata = File.readlines("#{directory}/mermaid.properties", chomp: true).to_h { |line| line.split("=", 2) }
+          current_version = metadata.fetch("version")
+          abort("Invalid bundled Mermaid version") unless current_version.match?(/\A\d+\.\d+\.\d+\z/)
+          unless Digest::SHA256.file("#{directory}/mermaid.min.js").hexdigest == metadata.fetch("sha256")
+            abort("Bundled Mermaid checksum mismatch")
+          end
+
           releases = []
           page = 1
 
@@ -215,17 +217,21 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote set-url origin "https://x-access-token:${MERMAID_SYNC_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch origin main
-          git switch -C "$branch" origin/main
+          # Keep the watcher and sync script on the same revision, including manual runs.
+          git merge-base --is-ancestor origin/main "$GITHUB_SHA" || {
+            echo "::error::Sync revision is behind main. Update the branch and rerun."
+            exit 1
+          }
+          git switch -C "$branch" "$GITHUB_SHA"
 
           package_dir="$(mktemp -d)"
-          tarball_name="$(npm pack "mermaid@${LATEST_VERSION}" --pack-destination "$package_dir" --silent)"
+          tarball_name="$(npm pack --ignore-scripts "mermaid@${LATEST_VERSION}" --pack-destination "$package_dir" --silent)"
           tar -xzf "$package_dir/$tarball_name" -C "$package_dir"
-          cp "$package_dir/package/dist/mermaid.min.js" src/main/resources/mermaid/mermaid.min.js
-
-          ruby .github/scripts/update-mermaid-runtime.rb "$LATEST_VERSION" "$LATEST_TAG" "$LATEST_URL"
+          ruby .github/scripts/update-mermaid-runtime.rb "$LATEST_VERSION" "$LATEST_TAG" "$LATEST_URL" "$package_dir/package"
 
           git add \
             src/main/resources/mermaid/mermaid.min.js \
+            src/main/resources/mermaid/mermaid.properties \
             README.md \
             README_zh.md \
             CHANGELOG.md \
